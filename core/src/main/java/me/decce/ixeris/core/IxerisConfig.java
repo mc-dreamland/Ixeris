@@ -98,6 +98,31 @@ public class IxerisConfig {
 
     }
 
+    private static int getPerformanceLevel(int processors) {
+        // Chromium GetTierFromCores uses the logical processor count for these thresholds.
+        if (processors >= 13) return 4;
+        if (processors >= 5) return 3;
+        if (processors >= 3) return 2;
+        if (processors >= 1) return 1;
+        return 0;
+    }
+
+    private static IxerisConfig firstRunDefaults() {
+        var config = new IxerisConfig();
+        int level = getPerformanceLevel(Runtime.getRuntime().availableProcessors());
+        boolean enabled = level >= 2;
+        config.enabledOnWindows = enabled;
+        config.enabledOnLinux = enabled;
+        config.enabledOnOtherPlatforms = enabled;
+        // Flexible threading avoids thread handoffs and mouse buffering reduces polling overhead.
+        config.flexibleThreading = enabled;
+        config.bufferedRawMouse = enabled;
+        config.bufferedRawKeyboard = enabled;
+        // Spinning consumes CPU time in exchange for more precise frame timing.
+        config.allowBusyWaitInFramerateLimiter = level >= 3;
+        return config;
+    }
+
     public boolean isEnabled() {
         if (enabledOnCurrentPlatform == null) {
             if (PlatformHelper.isAndroid()) {
@@ -206,6 +231,9 @@ public class IxerisConfig {
             } catch (Exception e) {
                 Ixeris.LOGGER.error("Failed to read configuration!", e);
             }
+        }
+        else if (!FILE_OLD.toFile().exists()) {
+            return firstRunDefaults();
         }
         return new IxerisConfig();
     }

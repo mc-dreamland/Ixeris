@@ -11,6 +11,20 @@ Ixeris resolves the issue mainly through two measures:
 - **Threaded Event Polling**. Instead of performing rendering and event polling on the same thread, Ixeris performs event polling on the *main thread* and kicks rendering to a separate *render thread*.
 - **Buffered Raw Input** (Windows-only). Switches the method used for input polling from the inefficient `GetRawInputData` (one call for each input event) to `GetRawInputBuffer` which allows reading raw input messages in batches (one call for all events). Additionally, performing this work in Java code has allowed us to eliminate the JNI/FFM upcall overhead.
 
+### First-run configuration
+
+Ixeris selects defaults when it first generates `config/ixeris.toml`, using the number of logical processors available to the JVM. The thresholds follow Chromium's [`GetTierFromCores`](https://chromium.googlesource.com/chromium/src/+/lkgr/content/browser/cpu_performance/cpu_performance.cc). Existing TOML and migrated JSON settings retain their saved values.
+
+| Performance level | Logical processors | Features enabled by default |
+|---|---:|---|
+| 0 (Unknown) | Unavailable | None |
+| 1 (Low) | 1–2 | None |
+| 2 (Mid) | 3–4 | Threaded event polling, flexible threading, buffered mouse and keyboard input |
+| 3 (High) | 5–12 | Level 2 features plus busy-waiting in the FPS limiter |
+| 4 (Ultra) | 13+ | Same as High |
+
+Buffered input requires supported Windows systems. Busy-waiting uses extra CPU time for more precise frame timing and applies only before Minecraft 26.1. Ixeris defaults to disabled on macOS and is disabled on Android. Experimental caching, fully blocking mode, and debug logging remain opt-in at every level.
+
 ## Benchmarks
 
 These tests are done after the world has fully loaded and the framerate has stabilized.
@@ -19,7 +33,7 @@ These tests are done after the world has fully loaded and the framerate has stab
 
 This test compares the performance when the mouse is grabbed, i.e. cursor invisible. This test is performed in a superflat world with no entities.
 
-This test is done on Windows, where Ixeris uses buffered raw input by default to improve performance. The "Ixeris, Non-buffered" column shows the FPS with that option disabled.
+This test was run on Windows. The "Ixeris, Non-buffered" column shows the FPS with buffered raw input disabled.
 
 | Polling Rate | Without Ixeris | Ixeris, Non-buffered | Ixeris, Buffered |
 |--------------|----------------|----------------------|------------------|
