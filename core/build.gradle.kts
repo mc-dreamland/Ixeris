@@ -38,7 +38,6 @@ dependencies {
 
     // We don't depend on Minecraft in this module but we still need these libraries.
     compileOnly ("it.unimi.dsi:fastutil:8.5.9")
-    compileOnly ("com.google.code.gson:gson:2.10")
     compileOnly ("com.google.guava:guava:31.1-jre")
     compileOnly ("org.apache.logging.log4j:log4j-core:2.19.0")
     compileOnly ("org.lwjgl:lwjgl:3.4.3")

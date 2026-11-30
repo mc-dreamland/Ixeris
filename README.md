@@ -13,17 +13,17 @@ Ixeris resolves the issue mainly through two measures:
 
 ### First-run configuration
 
-Ixeris selects defaults when it first generates `config/ixeris.toml`, using the number of logical processors available to the JVM. The thresholds follow Chromium's [`GetTierFromCores`](https://chromium.googlesource.com/chromium/src/+/lkgr/content/browser/cpu_performance/cpu_performance.cc). Existing TOML and migrated JSON settings retain their saved values.
+Ixeris selects defaults when it generates `config/ixeris.toml`, using the number of logical processors available to the JVM. The thresholds follow Chromium's [`GetTierFromCores`](https://chromium.googlesource.com/chromium/src/+/lkgr/content/browser/cpu_performance/cpu_performance.cc). A TOML file with the current `configVersion` keeps its saved settings. If the version is missing or different, Ixeris replaces the file with the current defaults. Legacy `ixeris.json` files are ignored.
 
 | Performance level | Logical processors | Features enabled by default |
 |---|---:|---|
 | 0 (Unknown) | Unavailable | None |
 | 1 (Low) | 1–2 | None |
-| 2 (Mid) | 3–4 | Threaded event polling, flexible threading, buffered mouse and keyboard input |
+| 2 (Mid) | 3–4 | Threaded event polling, flexible threading, buffered raw mouse input |
 | 3 (High) | 5–12 | Level 2 features plus busy-waiting in the FPS limiter |
 | 4 (Ultra) | 13+ | Same as High |
 
-Buffered input requires supported Windows systems. Busy-waiting uses extra CPU time for more precise frame timing and applies only before Minecraft 26.1. Ixeris defaults to disabled on macOS and is disabled on Android. Experimental caching, fully blocking mode, and debug logging remain opt-in at every level.
+Buffered input requires 64-bit Windows. Busy-waiting uses extra CPU time for more precise frame timing and applies only before Minecraft 26.1. Ixeris defaults to disabled on macOS and is disabled on Android. Buffered raw keyboard input, experimental caching, fully blocking mode, and debug logging remain opt-in at every level.
 
 ## Benchmarks
 

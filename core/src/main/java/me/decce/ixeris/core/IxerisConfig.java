@@ -2,7 +2,6 @@ package me.decce.ixeris.core;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.toml.TomlFormat;
-import com.google.gson.Gson;
 import me.decce.ixeris.core.util.BooleanHolder;
 import me.decce.ixeris.core.util.PlatformHelper;
 import org.lwjgl.system.Platform;
@@ -22,8 +21,10 @@ import java.nio.file.Paths;
 public class IxerisConfig {
     public static final int DEFAULT_MIN_RAW_INPUT_BUFFER_SIZE = 32;
     public static final int DEFAULT_MAX_RAW_INPUT_BUFFER_SIZE = 1024;
+    // Bump when existing configurations should be reset to the current defaults.
+    private static final int CONFIG_VERSION = 1;
+    private static final String VERSION_KEY = "configVersion";
     private static final Path CONFIG_PATH;
-    private static final Path FILE_OLD;
     private static final Path FILE;
     private static final boolean BUFFERED_RAW_INPUT_SUPPORTED = PlatformHelper.isWindows() && PlatformHelper.isX64();
     @Comment("Specifies whether to enable the mod on Windows")
@@ -84,7 +85,6 @@ public class IxerisConfig {
 
     static {
         CONFIG_PATH = Paths.get("config");
-        FILE_OLD = CONFIG_PATH.resolve("ixeris.json");
         FILE = CONFIG_PATH.resolve("ixeris.toml");
         if (!Files.exists(CONFIG_PATH)) {
             try {
@@ -117,7 +117,6 @@ public class IxerisConfig {
         // Flexible threading avoids thread handoffs and mouse buffering reduces polling overhead.
         config.flexibleThreading = enabled;
         config.bufferedRawMouse = enabled;
-        config.bufferedRawKeyboard = enabled;
         // Spinning consumes CPU time in exchange for more precise frame timing.
         config.allowBusyWaitInFramerateLimiter = level >= 3;
         return config;
@@ -224,7 +223,6 @@ public class IxerisConfig {
     }
 
     public static IxerisConfig load() {
-        maybeImportOld();
         if (FILE.toFile().exists()) {
             try {
                 return fromNightConfig();
@@ -232,15 +230,14 @@ public class IxerisConfig {
                 Ixeris.LOGGER.error("Failed to read configuration!", e);
             }
         }
-        else if (!FILE_OLD.toFile().exists()) {
-            return firstRunDefaults();
-        }
-        return new IxerisConfig();
+        return firstRunDefaults();
     }
 
     private CommentedFileConfig toNightConfig() {
         var config = makeNightConfig();
         try {
+            config.set(VERSION_KEY, CONFIG_VERSION);
+            config.setComment(VERSION_KEY, "Configuration format version. A mismatch resets this file to defaults.");
             for (Field field : IxerisConfig.class.getDeclaredFields()) {
                 var modifiers = field.getModifiers();
                 if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || Modifier.isFinal(modifiers)) {
@@ -267,9 +264,12 @@ public class IxerisConfig {
     }
 
     private static IxerisConfig fromNightConfig() {
-        var config = new IxerisConfig();
+        var config = firstRunDefaults();
         try (var night = makeNightConfig()) {
             night.load();
+            if (!Integer.valueOf(CONFIG_VERSION).equals(night.getRaw(VERSION_KEY))) {
+                return config;
+            }
             for (Field field : IxerisConfig.class.getDeclaredFields()) {
                 var modifiers = field.getModifiers();
                 if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || Modifier.isFinal(modifiers)) {
@@ -308,27 +308,6 @@ public class IxerisConfig {
         if (this.maxRawInputBufferSize < 32) {
             Ixeris.LOGGER.warn("Value {} is too small for maxRawInputBufferSize! Changing to default.", this.maxRawInputBufferSize);
             this.maxRawInputBufferSize = DEFAULT_MAX_RAW_INPUT_BUFFER_SIZE;
-        }
-    }
-
-    private static void maybeImportOld() {
-        if (FILE_OLD.toFile().exists()) {
-            if (FILE.toFile().exists()) {
-                FILE_OLD.toFile().delete();
-            }
-            else {
-                try {
-                    var old = new Gson().fromJson(Files.readString(FILE_OLD), IxerisConfig.class);
-                    var night = old.toNightConfig();
-                    night.set("enabledOnMacOS", false); //TODO: only for now
-                    night.save();
-                    night.close();
-                    FILE_OLD.toFile().delete();
-                    Ixeris.LOGGER.info("Successfully imported configuration from ixeris.json.");
-                } catch (Exception e) {
-                    Ixeris.LOGGER.error("Failed to import old configuration!", e);
-                }
-            }
         }
     }
 
